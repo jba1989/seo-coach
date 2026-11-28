@@ -72,7 +72,7 @@
       body = t("connect.legacyBody");
     } else if (mode === "setup") {
       title = t("connect.setupTitle");
-      body = t("connect.setupBody", { path: setup.defaultKeyPath || "" });
+      body = t("connect.setupBody");
     }
     const retry = mode === "error" || mode === "setup";
     return `<section class="card connect">
@@ -269,6 +269,7 @@
     if (params.get("demo") === "1") return loadDemo();
     const local = window.SEOCoachGscLocal ? await window.SEOCoachGscLocal.probe() : null;
     if (local && local.hasKey) return attach(window.SEOCoachGscLocal.connector, "live");
+    if (local && local.code === "noKey") return loadDemo();
     state.setup = local;
     state.connection = local ? "setup" : data.isLegacyConnector(found) ? "legacy" : "none";
     return show();

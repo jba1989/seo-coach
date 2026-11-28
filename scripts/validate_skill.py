@@ -256,7 +256,8 @@ def validate_source(skill_dir: Path, require_evals: bool = False) -> list[str]:
             registry = json.loads(source_registry.read_text(encoding="utf-8"))
             for rel, expected_hash in registry.get("file_sha256", {}).items():
                 path = skill_dir / PurePosixPath(rel)
-                actual_hash = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else ""
+                content = path.read_bytes().replace(b"\r\n", b"\n") if path.is_file() else None
+                actual_hash = hashlib.sha256(content).hexdigest() if content is not None else ""
                 if actual_hash != expected_hash:
                     errors.append(f"public personal-source hash drift: {rel}")
         except Exception as exc:  # noqa: BLE001

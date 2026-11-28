@@ -6,7 +6,7 @@
 
 > 由 **AK**（[@darkseoking](https://www.threads.com/@darkseoking)）開發。SEO Coach 是 AK 開發的虛擬 SEO 陪跑教練。
 
-> **目前版本：3.0.0**｜發布說明 → [Releases](https://github.com/akseolabs-seo/seo-coach/releases)｜逐版變更 → [CHANGELOG.md](CHANGELOG.md)
+> **這個 fork：3.0.1**｜上游發布說明 → [Releases](https://github.com/akseolabs-seo/seo-coach/releases)｜逐版變更 → [CHANGELOG.md](CHANGELOG.md)
 > 想知道自己裝的是不是最新版，直接問教練「**有沒有新版？**」，它會去 GitHub 比對後告訴你。
 
 SEO Coach 是一套以公開、可驗證的 SEO 實務整理而成，並以新手學習路徑編排的開源 AI 教練 Skill。
@@ -208,45 +208,11 @@ SEO Coach 記錄的不是「上過第幾課」，而是你目前能否：
 
 大型遷站、重大流量崩跌、大量索引異常、企業級國際 SEO、程式化建頁，以及醫療、金融、法律等高風險判斷，仍可能需要工程師或合格專業人員介入。
 
-## 安裝：把 URL 丟給你的 AI Agent 就好
+## 安裝這個 fork
 
-最懶人的方式，是把下面整段複製給你正在使用的 AI Agent：
+從 [jba1989/seo-coach](https://github.com/jba1989/seo-coach) 下載或 clone 已核對的提交，把 `seo-coach` 資料夾放進 AI 工具的 skills 目錄。開啟新對話後輸入 `$seo-coach` 並附上一個公開頁面。
 
-```text
-請幫我安裝這個 SEO Coach Skill。把 repo 裡的 seo-coach 安裝到正確的 skills 目錄；先不要啟用可選的 hooks。完成後請驗證 $seo-coach 可以被載入，並告訴我實際安裝路徑。
-
-https://github.com/akseolabs-seo/seo-coach
-```
-
-如果你的 AI Agent 有 GitHub 存取與本機檔案權限，它可以自己下載、放到正確位置並驗證。安裝完成後開一個新對話，直接說：
-
-```text
-用 SEO Coach 帶我從自己的網站開始學 SEO。
-```
-
-<details>
-<summary>AI Agent 無法自動安裝時，才看手動方式</summary>
-
-**最乾淨的方式**：到 [Releases](https://github.com/akseolabs-seo/seo-coach/releases) 下載 `seo-coach.skill`，它只包含執行需要的檔案。
-
-**或者 clone repo**：
-
-```bash
-git clone https://github.com/akseolabs-seo/seo-coach
-```
-
-把 `seo-coach` 資料夾放進 skills 目錄：
-
-```text
-Codex:  ~/.codex/skills/seo-coach
-Claude: ~/.claude/skills/seo-coach
-```
-
-Clone 下來的 repo 含有維護用的 `evals/` 與 `scripts/`，**它們不是執行必要的**（你會自己執行的工具放在 `assets/gsc-tools/`，屬於執行套件），可以刪掉再放進 skills 目錄，留著也不影響運作。
-
-</details>
-
-`hooks/` 裡的自動召喚 router 是選用功能，不需要它也能使用 SEO Coach。若要啟用，請另外要求 AI Agent 先閱讀 [`hooks/README.md`](hooks/README.md)、解釋會改動什麼，再取得你的同意後安裝。
+先用公開頁面、合成示範資料，或你自行選取的 Search Console／GA4 數字。安裝時保留上游自動載入 hook 的停用狀態，曾啟用者可參考[移除方式](hooks/README.md#移除)。真實 GSC 資料需用 `--key` 指定專用、僅有「受限」權限的服務帳戶 JSON。做法見 [GSC 連線指引](references/65-gsc-api-setup.md)。
 
 ## 公開來源與隱私邊界
 

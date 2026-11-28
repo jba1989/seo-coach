@@ -2,6 +2,13 @@
 
 All notable changes to SEO Coach, newest first. Each entry lists the release type, the release date, and what changed for learners.
 
+## 3.0.1 — Safer defaults in the fork
+
+- Start coaching with public evidence, demo data, or figures selected by the learner. Check for skill updates only on request.
+- The live GSC tool takes an explicit `--key` path to a dedicated service-account JSON file. Token exchange uses the fixed Google endpoint and rejects redirects.
+- The local panel starts with demo data when launched without a key. Paste the URLs to inspect when using live GSC.
+- The upstream auto-load hook is unnecessary for manual use. See the hook guide if you previously enabled it.
+
 ## 3.0.0 — GSC Panel: connect the Google API, and the panel and the coach read the same data
 
 **Type**: major

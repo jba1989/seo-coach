@@ -5,7 +5,7 @@
 
 **用途：** 學員已接好 GSC API（預設走 `65-gsc-api-setup.md` 的本機工具）時，用瀏覽器開啟面板，看整站總覽、頁面衰退、新頁面、排名追蹤、黃金距離、蠶食、語言版本、分組趨勢、索引檢查、變更前後對照、原始資料匯出，以及教練的行動佇列。它是資料閱讀與下一步排序工具，不是完整 SEO audit，也不會代替學員判斷搜尋意圖或直接重寫文章。
 
-面板入口：執行 `node assets/gsc-tools/gsc.mjs serve` 後開啟 `http://127.0.0.1:8791/`；檔案本體是 `assets/gsc-dashboard/index.html`（畫面名稱 GSC Panel）。
+示範入口是 `assets/gsc-dashboard/index.html`。明確要求讀取真實資料時，執行 `node assets/gsc-tools/gsc.mjs serve --key "<金鑰路徑>"`，再開啟終端機顯示的本機網址。
 
 ## 固定邊界
 
@@ -41,7 +41,7 @@
 
 面板載入時依序找：① 宿主頁面提供的 `window.SEOCoachGscConnector` → ② 本機工具伺服器（自動偵測）→ ③ 連線說明畫面（設定步驟與示範資料按鈕）。
 
-- **大多數學員走 ②**：`node assets/gsc-tools/gsc.mjs serve [--port 8791]`，只綁定 `127.0.0.1`。同一把服務帳戶金鑰同時供面板與教練的 CLI 使用；設定、錯誤對照與安全規則 → `65-gsc-api-setup.md`。伺服器已啟動但找不到金鑰時，面板顯示「本機服務已啟動，還差金鑰」與預設金鑰路徑。
+- **用戶明確要求接 ② 時**：用 `--key "<金鑰路徑>"` 指定專用服務帳戶；設定與錯誤對照見 `65-gsc-api-setup.md`。省略金鑰時可開啟示範資料。
 - **① 是給已有自己連線層的宿主**（契約第 2 版，未變）：載入前提供物件，或載入後呼叫 `window.SEOCoachGscDashboard.connect(connector)`。登入、授權與實際 API 呼叫都由宿主負責。
 
 | 方法 | 必要 | 對應與形狀 |
@@ -72,7 +72,7 @@
 | 關鍵詞 | 蠶食檢測 | 多頁搶同一查詢，標出建議保留候選 | `query,page` |
 | 分組 | 語言版本 | 依網址辨識語言子目錄／子網域，比較各版本 | `page`＋每個語言一次 `date` |
 | 分組 | 分組趨勢 | 每個儲存的篩選一張卡片並排比較 | 每個分組一次 `date` |
-| 工具 | 索引檢查 | 對 sitemap 或貼上的網址逐一做 URL Inspection | `inspectUrl` |
+| 工具 | 索引檢查 | 逐一檢查貼上的網址，使用 URL Inspection | `inspectUrl` |
 | 工具 | 變更筆記 | 記錄改動日，前後同天數比較，到期提醒回看 | 每則筆記一次 `date` |
 | 工具 | 資料匯出 | 選維度、篩選、數值區間，最多 25,000 列，下載 CSV | 一次自訂請求 |
 | 教練 | 行動佇列 | deterministic 人工核對候選、狀態與備註、規則門檻、異常變化、CTR 機會 | `query`、`query,page` |
