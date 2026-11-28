@@ -1,4 +1,6 @@
-# 自動召喚 hook（選用）
+# 上游相容用的自動召喚 hook
+
+這個 fork 的使用方式是直接叫用 `$seo-coach`。保留此文件供曾安裝上游 hook 的用戶查找設定與移除方式。
 
 技能本身不需要 hook 就能用——Claude Code 與 Codex 都會依 `SKILL.md` 的 `description` 自行判斷要不要載入。這個資料夾是給**想要更確定**的人：讓 seo-coach 在該出現的時候一定出現。
 

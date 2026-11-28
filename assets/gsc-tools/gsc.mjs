@@ -2,7 +2,7 @@
 // GSC tools for SEO Coach: one file, no dependencies (Node 18+).
 //
 //   node assets/gsc-tools/gsc.mjs check                      verify the key and list properties
-//   node assets/gsc-tools/gsc.mjs serve [--port 8791]        open the GSC Panel on live data
+//   node assets/gsc-tools/gsc.mjs serve [--port 8791]        open the GSC Panel (demo without a key)
 //   node assets/gsc-tools/gsc.mjs sites
 //   node assets/gsc-tools/gsc.mjs summary --site <property> [--last 28] [--compare previous|year]
 //   node assets/gsc-tools/gsc.mjs query --site <property> --last 28 --dims query,page [--limit 50]
@@ -11,14 +11,12 @@
 //   node assets/gsc-tools/gsc.mjs inspect --site <property> --url <url>
 //   node assets/gsc-tools/gsc.mjs updates [--days 180]       Google's own list of ranking updates
 //
-// Authentication is a Google service-account key (read-only scope). The key file is
-// looked up in this order: --key <path>, GSC_SERVICE_ACCOUNT_KEY, GOOGLE_APPLICATION_CREDENTIALS,
-// ~/.seo-coach/gsc-service-account.json. It is read from disk, never printed, never served.
+// Live commands require --key <path> with a dedicated Google service-account key.
+// Without a key, serve opens a demo-only panel.
 
 import { createSign } from "node:crypto";
-import { readFile, access } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { homedir } from "node:os";
 import { dirname, extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
@@ -26,7 +24,7 @@ import vm from "node:vm";
 const here = dirname(fileURLToPath(import.meta.url));
 const panelDir = join(here, "..", "gsc-dashboard");
 const SCOPE = "https://www.googleapis.com/auth/webmasters.readonly";
-const DEFAULT_KEY = join(homedir(), ".seo-coach", "gsc-service-account.json");
+const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const UPDATES_FEED = "https://status.search.google.com/incidents.json";
 const UPDATES_PAGE = "https://status.search.google.com/";
 
@@ -74,65 +72,42 @@ function loadEngine() {
 }
 
 // --- authentication -------------------------------------------------------------
-async function exists(path) {
-  try {
-    await access(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function findKeyPath(explicit) {
-  const candidates = [explicit, process.env.GSC_SERVICE_ACCOUNT_KEY, process.env.GOOGLE_APPLICATION_CREDENTIALS, DEFAULT_KEY].filter((value) => typeof value === "string" && value);
-  for (const path of candidates) if (await exists(path)) return path;
-  return null;
-}
-
-function createAuth(explicitKey) {
+function createAuth(keyPath) {
   let key = null;
   let token = null;
   let expires = 0;
 
   async function loadKey() {
     if (key) return key;
-    const path = await findKeyPath(explicitKey);
-    if (!path) throw new ToolError("noKey", "No service-account key file was found.", `Save the JSON key as ${DEFAULT_KEY} or set GSC_SERVICE_ACCOUNT_KEY to its path.`, 401);
+    if (!keyPath) throw new ToolError("noKey", "No service-account key was specified.", "For live data, pass --key with the path to a dedicated Google service-account JSON file.", 401);
     let parsed;
     try {
-      parsed = JSON.parse(await readFile(path, "utf8"));
+      parsed = JSON.parse(await readFile(keyPath, "utf8"));
     } catch {
-      throw new ToolError("badKey", `The key file at ${path} is not valid JSON.`, "Download the key again from Google Cloud → Service accounts → Keys → JSON.", 401);
+      throw new ToolError("badKey", "Could not read the service-account JSON file.", "Check the path and file permissions.", 401);
     }
-    const tokenUri = parsed.token_uri || "https://oauth2.googleapis.com/token";
-    if (parsed.type === "service_account" && parsed.client_email && parsed.private_key) {
-      key = { path, kind: "service_account", email: parsed.client_email, privateKey: parsed.private_key, tokenUri };
-    } else if (parsed.refresh_token && parsed.client_id && parsed.client_secret) {
-      // An authorised-user file (the shape gcloud and Google's client libraries save) also works,
-      // for people whose organisation does not allow service-account keys.
-      key = { path, kind: "authorized_user", email: parsed.account || "the signed-in Google account", clientId: parsed.client_id, clientSecret: parsed.client_secret, refreshToken: parsed.refresh_token, tokenUri };
-    } else {
-      throw new ToolError("badKey", `The file at ${path} is not a usable Google credential.`, "It must be a service-account JSON key (type: service_account), or an authorised-user file with client_id, client_secret and refresh_token.", 401);
+    if (parsed?.type !== "service_account" || typeof parsed.client_email !== "string" || !parsed.client_email || typeof parsed.private_key !== "string" || !parsed.private_key) {
+      throw new ToolError("badKey", "Only Google service-account keys are accepted.", "Use a dedicated account with Restricted access to the chosen Search Console property.", 401);
     }
+    if (parsed.token_uri !== undefined && parsed.token_uri !== TOKEN_URL) {
+      throw new ToolError("badKey", "Unexpected Google token endpoint in the service-account file.", "Use the original JSON downloaded from Google Cloud.", 401);
+    }
+    key = { email: parsed.client_email, privateKey: parsed.private_key };
     return key;
   }
 
   async function accessToken() {
     if (token && Date.now() < expires - 60000) return token;
     const account = await loadKey();
-    let grant;
-    if (account.kind === "authorized_user") {
-      grant = { grant_type: "refresh_token", client_id: account.clientId, client_secret: account.clientSecret, refresh_token: account.refreshToken };
-    } else {
-      const now = Math.floor(Date.now() / 1000);
-      const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
-      const unsigned = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({ iss: account.email, scope: SCOPE, aud: account.tokenUri, iat: now, exp: now + 3600 })}`;
-      grant = { grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${unsigned}.${createSign("RSA-SHA256").update(unsigned).sign(account.privateKey, "base64url")}` };
-    }
-    const response = await fetch(account.tokenUri, {
+    const now = Math.floor(Date.now() / 1000);
+    const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+    const unsigned = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({ iss: account.email, scope: SCOPE, aud: TOKEN_URL, iat: now, exp: now + 3600 })}`;
+    const assertion = `${unsigned}.${createSign("RSA-SHA256").update(unsigned).sign(account.privateKey, "base64url")}`;
+    const response = await fetch(TOKEN_URL, {
       method: "POST",
+      redirect: "error",
       headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams(grant),
+      body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok || !body.access_token) {
@@ -160,6 +135,7 @@ function createApi(auth) {
   async function call(url, body) {
     const token = await auth.accessToken();
     const response = await fetch(url, {
+      redirect: "error",
       method: body ? "POST" : "GET",
       headers: { authorization: `Bearer ${token}`, ...(body ? { "content-type": "application/json" } : {}) },
       body: body ? JSON.stringify(body) : undefined,
@@ -185,36 +161,9 @@ function createApi(auth) {
     inspectUrl(request) {
       return call("https://searchconsole.googleapis.com/v1/urlInspection/index:inspect", { inspectionUrl: request.inspectionUrl, siteUrl: request.siteUrl, languageCode: request.languageCode || "en" });
     },
-    // Expand a sitemap (or the property's submitted sitemaps) into page URLs.
-    async fetchSitemapUrls(request) {
-      const domain = String(request.siteUrl || "").replace(/^sc-domain:/, "").replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "").toLowerCase();
-      let queue = [];
-      if (request.sitemapUrl) queue = [request.sitemapUrl];
-      else queue = ((await call(`https://www.googleapis.com/webmasters/v3/sites/${site(request.siteUrl)}/sitemaps`)).sitemap || []).map((entry) => entry.path);
-      const urls = new Set();
-      for (let fetched = 0; queue.length && fetched < 20 && urls.size < 5000; fetched += 1) {
-        const target = queue.shift();
-        let host = "";
-        try {
-          const parsed = new URL(target);
-          if (!/^https?:$/.test(parsed.protocol)) continue;
-          host = parsed.hostname.toLowerCase();
-        } catch {
-          continue;
-        }
-        if (host !== domain && !host.endsWith(`.${domain}`)) throw new ToolError("sitemapHost", `The sitemap ${target} is not on ${domain}.`, "Only sitemaps on the selected property's own domain are read.", 400);
-        const response = await fetch(target, { redirect: "follow" });
-        if (!response.ok) throw new ToolError("sitemapFetch", `Could not read ${target} (HTTP ${response.status}).`, "Open the sitemap in a browser to confirm it exists.", 502);
-        const xml = await response.text();
-        const locs = Array.from(xml.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]\s]+)\s*(?:\]\]>)?\s*<\/loc>/gi)).map((match) => match[1].replace(/&amp;/g, "&"));
-        if (/<sitemapindex/i.test(xml)) queue.push(...locs);
-        else for (const loc of locs) urls.add(loc);
-      }
-      return Array.from(urls).slice(0, 5000);
-    },
     // Google's own incident feed, filtered to ranking updates.
     async listUpdates(options) {
-      const response = await fetch(UPDATES_FEED);
+      const response = await fetch(UPDATES_FEED, { redirect: "error" });
       if (!response.ok) throw new ToolError("updatesFetch", `Could not read Google's Search Status feed (HTTP ${response.status}).`, `Open ${UPDATES_PAGE} in a browser instead.`, 502);
       const since = options && options.since ? options.since : "";
       return (await response.json())
@@ -335,7 +284,7 @@ async function check(auth, api) {
       return false;
     }
   };
-  if (!(await step("1. key file found and readable", async () => `${(await auth.loadKey()).kind === "authorized_user" ? "authorised user" : "service account"} ${(await auth.loadKey()).email}`))) return steps;
+  if (!(await step("1. key file found and readable", async () => `service account ${(await auth.loadKey()).email}`))) return steps;
   if (!(await step("2. Google accepts the key", async () => ((await auth.accessToken()) ? "access token issued" : "")))) return steps;
   await step("3. Search Console API enabled and at least one property shared", async () => {
     const sites = await api.listSites();
@@ -350,7 +299,7 @@ const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; cha
 
 function serve(args, auth, api) {
   const port = Number(args.port) || 8791;
-  const allowed = new Set([`127.0.0.1:${port}`, `localhost:${port}`, ...[].concat(args["allow-host"] || []).filter((host) => typeof host === "string")]);
+  const allowed = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
   const send = (response, status, body) => {
     response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
     response.end(JSON.stringify(body));
@@ -373,24 +322,25 @@ function serve(args, auth, api) {
 
   const server = createServer(async (request, response) => {
     try {
-      // Only this machine's own panel page may talk to the API routes.
-      if (!allowed.has(String(request.headers.host || "").toLowerCase())) return send(response, 403, { error: { code: "badHost", message: "Host not allowed." } });
-      const url = new URL(request.url, `http://${request.headers.host}`);
+      const host = String(request.headers.host || "").toLowerCase();
+      if (!allowed.has(host)) return send(response, 403, { error: { code: "badHost", message: "Host not allowed." } });
+      const origin = `http://${host}`;
+      const url = new URL(request.url, origin);
       if (url.pathname.startsWith("/api/")) {
         const route = url.pathname.slice(5);
         if (route === "status" && request.method === "GET") {
           try {
-            return send(response, 200, { ok: true, hasKey: true, account: (await auth.loadKey()).email });
+            await auth.loadKey();
+            return send(response, 200, { ok: true, hasKey: true });
           } catch (error) {
-            return send(response, 200, { ok: true, hasKey: false, code: error.code, message: error.message, hint: error.hint, defaultKeyPath: DEFAULT_KEY });
+            return send(response, 200, { ok: true, hasKey: false, code: error.code, message: error.message, hint: error.hint });
           }
         }
-        if (request.method !== "POST" || request.headers["x-gsc-panel"] !== "1") return send(response, 403, { error: { code: "forbidden", message: "Panel requests only." } });
+        if (request.method !== "POST" || request.headers.origin !== origin || request.headers["x-gsc-panel"] !== "1") return send(response, 403, { error: { code: "forbidden", message: "Panel requests only." } });
         const body = await readBody(request);
         if (route === "sites") return send(response, 200, await api.listSites());
         if (route === "query") return send(response, 200, await api.query(body));
         if (route === "inspect") return send(response, 200, await api.inspectUrl(body));
-        if (route === "sitemap") return send(response, 200, await api.fetchSitemapUrls(body));
         if (route === "updates") return send(response, 200, await api.listUpdates(body));
         return send(response, 404, { error: { code: "notFound", message: "Unknown route." } });
       }
@@ -410,10 +360,9 @@ function serve(args, auth, api) {
     console.error(error.code === "EADDRINUSE" ? `Port ${port} is already in use. Try: node assets/gsc-tools/gsc.mjs serve --port ${port + 1}` : `Could not start the local server: ${error.message}`);
     process.exitCode = 1;
   });
-  server.listen(port, "127.0.0.1", async () => {
-    const key = await findKeyPath(args.key);
+  server.listen(port, "127.0.0.1", () => {
     console.log(`GSC Panel: http://127.0.0.1:${port}/`);
-    console.log(key ? `Key: ${key}` : `No key yet. Save the service-account JSON as ${DEFAULT_KEY}, then reload the page.`);
+    console.log(args.key ? "Live mode with the specified service account." : "Demo mode. For live data, restart with --key <path>.");
     console.log("Press Ctrl+C to stop.");
   });
   return server;
@@ -423,7 +372,7 @@ function serve(args, auth, api) {
 const HELP = `GSC tools for SEO Coach
 
   check                         verify the key, the API and shared properties
-  serve [--port 8791]           open the GSC Panel on live data (http://127.0.0.1:8791/)
+  serve [--port 8791]           open the GSC Panel (demo without a key) (http://127.0.0.1:8791/)
   sites                         list properties shared with the service account
   summary --site <p> [--last 28] [--compare previous|year] [--filter ...]
   query   --site <p> [--last 28 | --start D --end D] [--dims query,page] [--limit 50] [--filter ...]
@@ -432,7 +381,7 @@ const HELP = `GSC tools for SEO Coach
   updates [--days 180]          Google's own list of ranking updates
 
   --filter "<query|page|country|device> <contains|not-contains|equals|not-equals|regex|not-regex> <value>"
-  --key <path>                  service-account JSON (default: ${DEFAULT_KEY})`;
+  --key <path>                  dedicated service-account JSON for live data`;
 
 export { createAuth, createApi, parseArgs, parseFilters, runCommand, serve, ToolError };
 
@@ -446,6 +395,12 @@ if (invoked) {
   if (!command || args.help) {
     console.log(HELP);
     if (!command && !args.help) process.exitCode = 1;
+  } else if ("key" in args && (typeof args.key !== "string" || !args.key.trim())) {
+    console.error("--key requires one service-account JSON path.");
+    process.exitCode = 1;
+  } else if (command === "serve" && "allow-host" in args) {
+    console.error("The GSC Panel only supports local access. Remove --allow-host.");
+    process.exitCode = 1;
   } else if (command === "serve") serve(args, auth, api);
   else {
     try {

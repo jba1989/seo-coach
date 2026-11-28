@@ -38,7 +38,6 @@
       listSites: () => post("sites"),
       query: (request) => post("query", request),
       inspectUrl: (request) => post("inspect", request),
-      fetchSitemapUrls: (request) => post("sitemap", request),
       listUpdates: (request) => post("updates", request),
     },
   };

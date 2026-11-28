@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
-import { readFile, readdir } from "node:fs/promises";
+import { generateKeyPairSync } from "node:crypto";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { createApi, createAuth } from "../assets/gsc-tools/gsc.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const assetDir = join(scriptDir, "..", "assets", "gsc-dashboard");
@@ -386,4 +389,62 @@ assert.match(coreSource, /LOCALE_LOAD_TIMEOUT_MS = 3000/, "a missing locale file
 assert.doesNotMatch(coreSource + viewsSource + appSource, /localStorage\.setItem\([^)]*rows/, "GSC rows are never written to localStorage");
 assert.doesNotMatch(htmlSource + viewsSource, /currentFiles|previousFiles|pasteInput|createDatasetFromText/, "CSV/JSON performance imports are gone; data comes from the connector");
 
-console.log(`PASS: GSC panel engine, demo connector, locale and runtime-boundary checks (${Object.keys(locales).length} locales, ${englishKeys.length} keys)`);
+// --- live credential boundaries (synthetic credentials, no network) -------------
+const keyDir = await mkdtemp(join(tmpdir(), "seo-coach-gsc-test-"));
+const credentialPath = join(keyDir, "test-credential.json");
+const previousGoogleCredentials = process.env.GOOGLE_APPLICATION_CREDENTIALS;
+const previousGscCredentials = process.env.GSC_SERVICE_ACCOUNT_KEY;
+const realFetch = globalThis.fetch;
+const requests = [];
+globalThis.fetch = async (url, options) => {
+  requests.push({ url, options });
+  if (requests.length === 1) return new Response(JSON.stringify({ access_token: "test-access-token" }));
+  return new Response(JSON.stringify({ siteEntry: [] }));
+};
+try {
+  const { privateKey } = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+    privateKeyEncoding: { type: "pkcs8", format: "pem" },
+    publicKeyEncoding: { type: "spki", format: "pem" },
+  });
+  const tokenUrl = "https://oauth2.googleapis.com/token";
+  const credential = {
+    type: "service_account",
+    client_email: "test@example.com",
+    private_key: privateKey,
+    token_uri: tokenUrl,
+  };
+  await writeFile(credentialPath, JSON.stringify(credential), { mode: 0o600 });
+  process.env.GOOGLE_APPLICATION_CREDENTIALS = credentialPath;
+  process.env.GSC_SERVICE_ACCOUNT_KEY = credentialPath;
+  await assert.rejects(() => createAuth().accessToken(), { code: "noKey" });
+
+  await writeFile(credentialPath, JSON.stringify({ ...credential, token_uri: "https://example.invalid/token" }));
+  await assert.rejects(() => createAuth(credentialPath).accessToken(), { code: "badKey" });
+  await writeFile(credentialPath, JSON.stringify({ type: "authorized_user", refresh_token: "test", client_id: "test", client_secret: "test" }));
+  await assert.rejects(() => createAuth(credentialPath).accessToken(), { code: "badKey" });
+  assert.equal(requests.length, 0, "missing or rejected credentials must cause no request");
+
+  await writeFile(credentialPath, JSON.stringify(credential));
+  const api = createApi(createAuth(credentialPath));
+  assert.equal(api.fetchSitemapUrls, undefined, "the live backend cannot fetch user-controlled URLs");
+  assert.deepEqual(await api.listSites(), []);
+  assert.deepEqual(requests.map(({ url, options }) => [url, options.redirect]), [
+    [tokenUrl, "error"],
+    ["https://www.googleapis.com/webmasters/v3/sites", "error"],
+  ]);
+  const [, encodedClaim] = requests[0].options.body.get("assertion").split(".");
+  const claims = JSON.parse(Buffer.from(encodedClaim, "base64url"));
+  assert.equal(claims.aud, tokenUrl);
+  assert.equal(claims.scope, "https://www.googleapis.com/auth/webmasters.readonly");
+  assert.equal(requests[1].options.headers.authorization, "Bearer test-access-token");
+} finally {
+  globalThis.fetch = realFetch;
+  if (previousGoogleCredentials === undefined) delete process.env.GOOGLE_APPLICATION_CREDENTIALS;
+  else process.env.GOOGLE_APPLICATION_CREDENTIALS = previousGoogleCredentials;
+  if (previousGscCredentials === undefined) delete process.env.GSC_SERVICE_ACCOUNT_KEY;
+  else process.env.GSC_SERVICE_ACCOUNT_KEY = previousGscCredentials;
+  await rm(keyDir, { recursive: true, force: true });
+}
+
+console.log(`PASS: GSC panel engine, demo connector, locale, runtime-boundary and credential checks (${Object.keys(locales).length} locales, ${englishKeys.length} keys)`);

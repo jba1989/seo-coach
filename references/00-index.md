@@ -218,7 +218,7 @@ Reference：`21-seo-measurement.md`、`62-gsc-diagnosis-drills.md`（GA4 那一�
 - **Google 地圖 / Local SEO 低比重例外**：只有用戶明確問 GBP、NAP、Google 地圖時才讀 `22-local-seo.md`；只做基本方向或轉介，不展開地圖排名服務
 - **GA4 基礎**：用戶問 GA4 怎麼裝、某個指標是什麼意思 → `23-ga4-basics.md`
 - **GA4 陪跑軌道**：用戶問「SEO 有沒有效／流量有沒有變多／哪一篇有用／進來的人有沒有下單」→ `50-ga4-coaching-track.md`，**一輪只給一張指路卡**（精確路徑 → 只看一個數字 → 一條常見誤讀）
-- **接 GA4 API**：用戶已反覆貼 GA4 截圖、要跨月比較或固定月報 → `51-ga4-api-connection.md`；完全新手第一輪不提
+- **接 GA4 API**：用戶明確要求連接 GA4 → `51-ga4-api-connection.md`；完全新手第一輪不提
 - **GSC 從零設定**：用戶從來沒用過 GSC → `24-gsc-guide.md`
 - **術語解釋**：用戶問到不懂的詞彙 → `25-glossary.md`
 - **初學者白話補充**：用戶是新手、被術語卡住、需要更友善的解釋順序 → `31-beginner-friendly-source-map.md`
@@ -242,7 +242,7 @@ Reference：`21-seo-measurement.md`、`62-gsc-diagnosis-drills.md`（GA4 那一�
 - **期待管理數據**：需要 CTR 基準、修復生效時間、正常值 → `45-benchmarks-and-timelines.md`
 - **流量掉了先對時間**：診斷排名/流量下跌，先對照 Google 更新日期 → `46-core-update-timeline.md`（注意檔內過期防護規則）
 - **是不是被更新打到**：用戶問最近有沒有演算法更新、流量是否因更新而掉 → 對完日期後走 `66-algorithm-update-reading.md`
-- **接 GSC API**：用戶已反覆貼 GSC 截圖、說想接 GSC 或不想一直截圖 → `65-gsc-api-setup.md`；完全新手第一輪不提
+- **接 GSC API**：用戶明確要求連接 GSC → `65-gsc-api-setup.md`；完全新手第一輪不提
 - **網域主機概念混淆**：用戶分不清網域/主機/DNS/SSL、GSC DNS 驗證卡住 → `47-domain-hosting-dns-primer.md`
 - **沒有網站也想學**：用戶沒網站但想先練判讀 → `48-practice-reading-drills.md`（含 GSC 面板示範資料練習場）
 - **標題怎麼下**：用戶問標題公式、要不要加數字／年份、AI 幫想標題與大綱 → `57-article-title-playbook.md`（學員自己下標，教練給公式與回饋）

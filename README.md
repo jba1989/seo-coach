@@ -6,7 +6,7 @@
 
 > Built by **AK** ([@darkseoking](https://www.threads.com/@darkseoking)). SEO Coach is a virtual SEO coach developed by AK.
 
-> **Current version: 3.0.0**｜What's new in 3.0 → [CHANGELOG.md](CHANGELOG.md)｜Release notes → [Releases](https://github.com/akseolabs-seo/seo-coach/releases)
+> **Current version: 3.0.1**｜What's new in 3.0 → [CHANGELOG.md](CHANGELOG.md)｜Release notes → [Upstream releases](https://github.com/akseolabs-seo/seo-coach/releases)
 > To check whether your copy is current, just ask the coach "**is there a new version?**" — it compares against GitHub and tells you.
 
 SEO Coach is an open-source AI coaching Skill built from public, verifiable SEO practice and organized as a beginner-first learning system.
@@ -174,45 +174,11 @@ When you return, coaching resumes from the last skill gap. Unfinished homework i
 
 Large migrations, severe traffic loss, mass deindexation, enterprise international SEO, programmatic page generation, and high-risk medical, financial, or legal decisions may require engineers or qualified professionals.
 
-## Installation: Give the URL to Your AI Agent
+## Install this fork
 
-The easiest option is to paste this entire block into the AI agent you already use:
+Clone [jba1989/seo-coach](https://github.com/jba1989/seo-coach) at a reviewed commit and place the `seo-coach` folder in your client's skills directory. In a new chat, invoke `$seo-coach` and give it a public page to work on.
 
-```text
-Install this SEO Coach Skill for me. Put the repository's seo-coach folder in the correct skills directory, but do not enable the optional hooks yet. When finished, verify that $seo-coach can be loaded and tell me the actual installation path.
-
-https://github.com/akseolabs-seo/seo-coach
-```
-
-If your AI agent has GitHub and local-file access, it can download, place, and verify the Skill for you. Then start a new conversation and say:
-
-```text
-Use SEO Coach to teach me SEO on my own website.
-```
-
-<details>
-<summary>Manual fallback if your AI agent cannot install it</summary>
-
-**Cleanest option**: download `seo-coach.skill` from [Releases](https://github.com/akseolabs-seo/seo-coach/releases). It contains only the files needed at runtime.
-
-**Or clone the repository**:
-
-```bash
-git clone https://github.com/akseolabs-seo/seo-coach
-```
-
-Place the `seo-coach` folder in the appropriate skills directory:
-
-```text
-Codex:  ~/.codex/skills/seo-coach
-Claude: ~/.claude/skills/seo-coach
-```
-
-The cloned repository also contains maintainer-only `evals/` and `scripts/`. They are **not required at runtime** (the tools you run yourself live in `assets/gsc-tools/`, which is part of the runtime package) — delete them before installing if you prefer, or leave them; either way the Skill behaves the same.
-
-</details>
-
-The auto-load router under `hooks/` is optional. SEO Coach works without it. To enable it, ask your agent to read [`hooks/README.md`](hooks/README.md), explain the changes, and request your approval before installation.
+Start with public pages, synthetic demo data, or selected Search Console and GA4 figures. Leave the upstream auto-load hook disabled. If you previously enabled it, see [removal instructions](hooks/README.md#移除). The live GSC panel takes a dedicated Restricted service-account JSON path via `--key`. See [GSC setup](references/65-gsc-api-setup.md) for the live workflow.
 
 ## Public Sources and Privacy Boundary
 
